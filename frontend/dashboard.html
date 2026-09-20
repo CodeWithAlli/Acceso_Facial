@@ -19,12 +19,13 @@
       <div class='nav-links'>
         <a href='index.html'>Cámara principal</a>
         <a href='login.html'>Administrador</a>
+        <a href='#' onclick='togglePapelera(); return false;'>Papelera</a>
       </div>
     </header>
 
     <p id='admin-estado' style='text-align:center;color:var(--color-ink-soft);font-family:var(--font-mono);font-size:0.82rem'></p>
 
-    <div class='ficha'>
+    <div class='ficha' id='ficha-buscar'>
       <span class='eyebrow'>Catálogo de fichas</span>
       <h2>Buscar persona</h2>
       <label class='campo-label'>Nombre completo o DNI</label>
@@ -33,7 +34,8 @@
       <div id='resultados-busqueda'></div>
     </div>
 
-    <div class='ficha'>
+    <div id='panel-papelera' class='ficha oculto'>
+      <a href='#' onclick='togglePapelera(); return false;' style='font-size:0.82rem'>← Volver a la búsqueda</a>
       <span class='eyebrow'>Solo lectura — igual para cualquier administrador</span>
       <h2>Papelera de marcaciones eliminadas</h2>
       <p style='color:var(--color-ink-soft);font-size:0.85rem;margin-top:-6px'>
