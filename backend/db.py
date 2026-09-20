@@ -36,6 +36,18 @@ def obtener_admin_por_usuario(usuario: str):
         conn.close()
 
 
+def obtener_admin_por_id(admin_id: int):
+    """Para la re-verificacion facial antes de una accion destructiva (ver auth.verificar_rostro_admin)."""
+    conn = get_connection()
+    if not conn: return None
+    try:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute('SELECT * FROM administradores WHERE id = %s AND activo = TRUE', (admin_id,))
+        return cur.fetchone()
+    finally:
+        conn.close()
+
+
 def obtener_admins_con_vector_facial() -> list:
     """Para el login facial del admin: trae solo los que tienen rostro registrado."""
     conn = get_connection()
@@ -176,7 +188,7 @@ def accesos_de_hoy(usuario_id: int) -> dict:
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         cur.execute('''
             SELECT * FROM accesos
-            WHERE usuario_id = %s AND fecha = CURRENT_DATE
+            WHERE usuario_id = %s AND fecha = CURRENT_DATE AND eliminado = FALSE
         ''', (usuario_id,))
         filas = cur.fetchall()
         resultado = {'ingreso': None, 'salida': None}
@@ -229,6 +241,61 @@ def editar_acceso_manual(acceso_id: int, nueva_hora, admin_id: int) -> bool:
         conn.close()
 
 
+def listar_accesos_eliminados(limite: int = 100) -> list:
+    """
+    Papelera de marcaciones eliminadas: solo lectura, para cualquier admin
+    (no se filtra por quien tiene la sesion abierta ahora -- todos ven lo
+    mismo). Sirve para auditar despues si alguien esta borrando
+    marcaciones para su propio beneficio.
+    """
+    conn = get_connection()
+    if not conn: return []
+    try:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute('''
+            SELECT a.id, a.tipo_evento, a.fecha, a.hora, a.eliminado_en,
+                   u.nombre_completo, u.dni,
+                   adm.nombre AS eliminado_por_nombre
+            FROM accesos a
+            JOIN usuarios u ON a.usuario_id = u.id
+            LEFT JOIN administradores adm ON a.eliminado_por = adm.id
+            WHERE a.eliminado = TRUE
+            ORDER BY a.eliminado_en DESC
+            LIMIT %s
+        ''', (limite,))
+        return cur.fetchall()
+    finally:
+        conn.close()
+
+
+def eliminar_acceso(acceso_id: int, admin_id: int) -> bool:
+    """
+    Borrado LOGICO de una marcacion mal registrada -- por ejemplo, el
+    empleado presiono dos veces por error y quedo un evento incorrecto.
+    No se borra fisicamente: se marca eliminado = TRUE junto con quien y
+    cuando lo hizo, para poder auditar despues si alguien esta borrando
+    marcaciones para beneficio propio. El indice unico parcial en
+    accesos (ver database/migracion_soft_delete_accesos.sql) permite que
+    la persona vuelva a marcar ese mismo tipo de evento ese dia una vez
+    que el registro incorrecto queda eliminado.
+    Requiere re-verificacion facial del admin antes de llamar a esta
+    funcion (ver backend/routes/asistencia.py).
+    """
+    conn = get_connection()
+    if not conn: return False
+    try:
+        cur = conn.cursor()
+        cur.execute('''
+            UPDATE accesos
+            SET eliminado = TRUE, eliminado_por = %s, eliminado_en = now()
+            WHERE id = %s AND eliminado = FALSE
+        ''', (admin_id, acceso_id))
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
 def obtener_historial(usuario_id: int = None, limite: int = 50) -> list:
     conn = get_connection()
     if not conn: return []
@@ -238,13 +305,14 @@ def obtener_historial(usuario_id: int = None, limite: int = 50) -> list:
             cur.execute('''
                 SELECT a.*, u.nombre_completo, u.dni
                 FROM accesos a JOIN usuarios u ON a.usuario_id = u.id
-                WHERE a.usuario_id = %s
+                WHERE a.usuario_id = %s AND a.eliminado = FALSE
                 ORDER BY a.hora DESC LIMIT %s
             ''', (usuario_id, limite))
         else:
             cur.execute('''
                 SELECT a.*, u.nombre_completo, u.dni
                 FROM accesos a JOIN usuarios u ON a.usuario_id = u.id
+                WHERE a.eliminado = FALSE
                 ORDER BY a.hora DESC LIMIT %s
             ''', (limite,))
         return cur.fetchall()

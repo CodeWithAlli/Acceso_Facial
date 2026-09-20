@@ -13,7 +13,10 @@ async function cargarHistorial(usuario_id) {
       <td>${row.fecha}</td>
       <td>${new Date(row.hora).toLocaleTimeString()}</td>
       <td>${row.fuera_de_horario ? '⚠️ Sí' : 'No'}</td>
-      <td><button class='secundario' style='width:auto;padding:6px 12px;font-size:0.78rem' onclick='editarRegistro(${row.id})'>Editar</button></td>
+      <td>
+        <button class='secundario' style='width:auto;padding:6px 12px;font-size:0.78rem' onclick='editarRegistro(${row.id})'>Editar</button>
+        <button class='secundario' style='width:auto;padding:6px 12px;font-size:0.78rem;color:#b42318' onclick='eliminarRegistro(${row.id})'>Eliminar</button>
+      </td>
     </tr>
   `).join('');
 }

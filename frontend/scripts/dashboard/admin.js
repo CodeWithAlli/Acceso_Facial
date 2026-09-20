@@ -179,3 +179,37 @@ async function editarRegistro(acceso_id) {
     mostrarResultado(`❌ ${data.error || 'No se pudo editar el registro'}`, false);
   }
 }
+
+async function eliminarRegistro(acceso_id) {
+  const token = tokenAdminOrRedirigir();
+  if (!token) return;
+
+  const confirmar = confirm(
+    '¿Eliminar esta marcación? Vamos a pedirte una foto para confirmar tu identidad ' +
+    '(esto no se puede deshacer).'
+  );
+  if (!confirmar) return;
+
+  let imagen_base64;
+  try {
+    imagen_base64 = await capturarFotoRapida();
+  } catch (e) {
+    mostrarResultado('❌ No se pudo acceder a la cámara para confirmar tu rostro', false);
+    return;
+  }
+
+  const res = await fetch(`${API}/accesos/${acceso_id}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+    body: JSON.stringify({ imagen_base64 })
+  });
+  const data = await res.json();
+
+  if (res.ok) {
+    mostrarResultado('✅ Marcación eliminada', true);
+    cargarHistorial(personaActual.id);
+    cargarGrafico(personaActual.id);
+  } else {
+    mostrarResultado(`❌ ${data.error || 'No se pudo eliminar el registro'}`, false);
+  }
+}

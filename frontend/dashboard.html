@@ -33,6 +33,19 @@
       <div id='resultados-busqueda'></div>
     </div>
 
+    <div class='ficha'>
+      <span class='eyebrow'>Solo lectura — igual para cualquier administrador</span>
+      <h2>Papelera de marcaciones eliminadas</h2>
+      <p style='color:var(--color-ink-soft);font-size:0.85rem;margin-top:-6px'>
+        Registro de auditoría: qué se eliminó, de quién era, y qué administrador lo hizo. No se puede editar ni restaurar desde aquí.
+      </p>
+      <button onclick='cargarPapelera()' class='secundario'>Cargar papelera</button>
+      <table style='margin-top:14px'>
+        <thead><tr><th>Persona</th><th>Evento</th><th>Fecha / hora original</th><th>Eliminado por</th><th>Eliminado el</th></tr></thead>
+        <tbody id='tabla-papelera'></tbody>
+      </table>
+    </div>
+
     <div id='panel-persona' class='oculto'>
 
       <div class='cards'>
@@ -124,6 +137,7 @@
   <script src='scripts/core/utils.js'></script>
   <script src='scripts/dashboard/search.js'></script>
   <script src='scripts/dashboard/history.js'></script>
+  <script src='scripts/dashboard/papelera.js'></script>
   <script src='scripts/dashboard/chart.js'></script>
   <script src='scripts/dashboard/admin.js'></script>
 </body>

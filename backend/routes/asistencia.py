@@ -7,12 +7,14 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 
 from backend.db import (
     obtener_rostros_todos, obtener_usuario_por_id, accesos_de_hoy,
-    registrar_acceso, editar_acceso_manual, obtener_historial
+    registrar_acceso, editar_acceso_manual, eliminar_acceso, obtener_historial,
+    listar_accesos_eliminados
 )
 from backend.utils.vector_tools import vector_desde_base64, encontrar_mejor_coincidencia
 from backend.utils.voice import (
     audio_bienvenida, audio_despedida, audio_ya_registrado, audio_acceso_denegado
 )
+from backend.auth import verificar_rostro_admin
 from backend.routes._helpers import es_fuera_de_horario
 
 bp = Blueprint('asistencia', __name__, url_prefix='/api')
@@ -109,3 +111,54 @@ def put_acceso(acceso_id):
     if not ok:
         return jsonify({'error': 'Registro no encontrado'}), 404
     return jsonify({'mensaje': 'Registro actualizado'})
+
+
+@bp.route('/accesos/<int:acceso_id>', methods=['DELETE'])
+@jwt_required()
+def delete_acceso(acceso_id):
+    """
+    Elimina una marcacion mal registrada (ej. el empleado marco 2 veces por
+    error). Requiere sesion de admin (JWT, sin importar si entro por
+    password o rostro) Y ADEMAS una foto fresca del admin en este mismo
+    request, para confirmar que quien borra es realmente un administrador
+    frente a la camara en ese momento -- no basta con tener el token.
+
+    Body: { imagen_base64 }
+    """
+    admin_id = int(get_jwt_identity())
+    data = request.get_json()
+    imagen = data.get('imagen_base64', '')
+    if not imagen:
+        return jsonify({'error': 'imagen_base64 es requerida para confirmar la eliminacion'}), 400
+
+    vector = vector_desde_base64(imagen)
+    if vector is None:
+        return jsonify({'error': 'No se detecto un rostro valido en la imagen'}), 400
+
+    if not verificar_rostro_admin(admin_id, vector):
+        return jsonify({'error': 'El rostro no coincide con el administrador de la sesion actual'}), 403
+
+    ok = eliminar_acceso(acceso_id, admin_id)
+    if not ok:
+        return jsonify({'error': 'Registro no encontrado'}), 404
+    return jsonify({'mensaje': 'Marcacion eliminada correctamente'})
+
+
+@bp.route('/accesos/eliminados', methods=['GET'])
+@jwt_required()
+def get_accesos_eliminados():
+    """
+    Papelera de solo lectura: cualquier admin logueado ve exactamente lo
+    mismo (no se filtra por quien tiene la sesion abierta). No existe un
+    endpoint para restaurar ni editar desde aqui -- es solo para auditar.
+    """
+    limite = request.args.get('limite', 100, type=int)
+    datos = listar_accesos_eliminados(limite=limite)
+    for d in datos:
+        if d.get('hora'):
+            d['hora'] = str(d['hora'])
+        if d.get('eliminado_en'):
+            d['eliminado_en'] = str(d['eliminado_en'])
+        if d.get('fecha'):
+            d['fecha'] = str(d['fecha'])
+    return jsonify(datos)

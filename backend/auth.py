@@ -8,7 +8,7 @@ from flask_jwt_extended import create_access_token
 from datetime import timedelta
 
 from backend.config import config
-from backend.db import obtener_admin_por_usuario, obtener_admins_con_vector_facial
+from backend.db import obtener_admin_por_usuario, obtener_admins_con_vector_facial, obtener_admin_por_id
 from backend.utils.vector_tools import similitud_coseno, vector_desde_json
 
 
@@ -50,3 +50,18 @@ def login_facial(vector_actual):
         )
         return token, mejor_admin['nombre']
     return None, None
+
+
+def verificar_rostro_admin(admin_id: int, vector_actual) -> bool:
+    """
+    Confirmacion de un solo administrador especifico (no busca entre todos),
+    pensada para "step-up auth": una re-verificacion facial puntual antes de
+    una accion destructiva (ej. eliminar una marcacion), sin importar si el
+    admin habia iniciado sesion con password o con rostro originalmente.
+    """
+    admin = obtener_admin_por_id(admin_id)
+    if not admin or not admin.get('vector_facial'):
+        return False
+    vec_bd = vector_desde_json(admin['vector_facial'])
+    sim = similitud_coseno(vector_actual, vec_bd)
+    return sim >= config.SIMILARITY_THRESHOLD_ADMIN

@@ -60,3 +60,31 @@ async function fetchJSON(url, opciones = {}) {
   const data = await res.json();
   return { ok: res.ok, data };
 }
+
+/**
+ * Prende la camara, espera un instante para que el video se estabilice,
+ * toma UNA foto, apaga la camara, y retorna la imagen en base64.
+ * Pensada para confirmaciones puntuales (ej. re-verificar el rostro del
+ * admin antes de una accion destructiva) donde no hay un <video> visible
+ * permanente en la pagina, como en index.html.
+ * Lanza un Error si el usuario no da permiso de camara o no hay camara.
+ */
+async function capturarFotoRapida() {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+  const video = document.createElement('video');
+  video.srcObject = stream;
+  video.playsInline = true;
+  await video.play();
+
+  // Un pequeno respiro para que la camara ajuste exposicion/enfoque
+  await new Promise(resolve => setTimeout(resolve, 600));
+
+  const canvas = document.createElement('canvas');
+  canvas.width  = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+
+  stream.getTracks().forEach(track => track.stop());
+
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
