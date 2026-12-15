@@ -8,7 +8,7 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from backend.db import (
     obtener_rostros_todos, obtener_usuario_por_id, accesos_de_hoy,
     registrar_acceso, editar_acceso_manual, eliminar_acceso, obtener_historial,
-    listar_accesos_eliminados
+    listar_accesos_eliminados, obtener_configuracion
 )
 from backend.utils.vector_tools import vector_desde_base64, encontrar_mejor_coincidencia
 from backend.utils.voice import (
@@ -52,10 +52,11 @@ def evento_asistencia():
         })
 
     usuario = obtener_usuario_por_id(uid)
+    cfg = obtener_configuracion()
     hoy = accesos_de_hoy(uid)
 
     if hoy['ingreso'] is None:
-        fuera = es_fuera_de_horario(usuario, 'ingreso')
+        fuera = es_fuera_de_horario(usuario, 'ingreso', cfg)
         registrar_acceso(uid, 'ingreso', fuera)
         audio_path = audio_bienvenida(uid, nombre)
         return jsonify({
@@ -65,7 +66,7 @@ def evento_asistencia():
         })
 
     if hoy['salida'] is None:
-        fuera = es_fuera_de_horario(usuario, 'salida')
+        fuera = es_fuera_de_horario(usuario, 'salida', cfg)
         registrar_acceso(uid, 'salida', fuera)
         audio_path = audio_despedida(uid, nombre)
         return jsonify({

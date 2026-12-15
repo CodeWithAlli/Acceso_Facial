@@ -8,6 +8,7 @@
 
 import psycopg2
 import psycopg2.extras
+from datetime import datetime
 from backend.config import config
 
 
@@ -32,6 +33,57 @@ def obtener_admin_por_usuario(usuario: str):
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         cur.execute('SELECT * FROM administradores WHERE usuario = %s AND activo = TRUE', (usuario,))
         return cur.fetchone()
+    finally:
+        conn.close()
+
+
+def obtener_configuracion() -> dict:
+    """
+    Configuracion global editable desde el panel de admin: horario
+    esperado, tolerancia, y si la empresa reconoce horas extra o no.
+    Reemplaza los valores fijos que antes vivian en .env/config.py, para
+    que el mismo sistema sirva para otra empresa con solo cambiar esto
+    desde la pantalla, sin tocar codigo ni redeploy.
+    Siempre existe la fila id=1 (la crea la migracion); si por algun
+    motivo no existe, se cae a los defaults de Config como ultimo recurso.
+    """
+    conn = get_connection()
+    if not conn:
+        return {
+            'hora_entrada_esperada': datetime.strptime(config.HORA_ENTRADA_DEFAULT, '%H:%M').time(),
+            'hora_salida_esperada':  datetime.strptime(config.HORA_SALIDA_DEFAULT, '%H:%M').time(),
+            'tolerancia_minutos': config.TOLERANCIA_MINUTOS,
+            'permite_horas_extras': False
+        }
+    try:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute('SELECT * FROM configuracion WHERE id = 1')
+        fila = cur.fetchone()
+        return fila if fila else {
+            'hora_entrada_esperada': datetime.strptime(config.HORA_ENTRADA_DEFAULT, '%H:%M').time(),
+            'hora_salida_esperada':  datetime.strptime(config.HORA_SALIDA_DEFAULT, '%H:%M').time(),
+            'tolerancia_minutos': config.TOLERANCIA_MINUTOS,
+            'permite_horas_extras': False
+        }
+    finally:
+        conn.close()
+
+
+def actualizar_configuracion(hora_entrada, hora_salida, tolerancia_minutos: int,
+                              permite_horas_extras: bool, admin_id: int) -> bool:
+    conn = get_connection()
+    if not conn: return False
+    try:
+        cur = conn.cursor()
+        cur.execute('''
+            UPDATE configuracion
+            SET hora_entrada_esperada = %s, hora_salida_esperada = %s,
+                tolerancia_minutos = %s, permite_horas_extras = %s,
+                actualizado_por = %s, actualizado_en = now()
+            WHERE id = 1
+        ''', (hora_entrada, hora_salida, tolerancia_minutos, permite_horas_extras, admin_id))
+        conn.commit()
+        return cur.rowcount > 0
     finally:
         conn.close()
 
@@ -106,6 +158,28 @@ def obtener_usuario_por_id(uid: int):
         cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         cur.execute('SELECT * FROM usuarios WHERE id = %s', (uid,))
         return cur.fetchone()
+    finally:
+        conn.close()
+
+
+def actualizar_salario(usuario_id: int, salario_mensual: float, periodo_pago: str) -> bool:
+    """
+    Solo lo debe poder llamar un administrador (se verifica con @jwt_required
+    en el endpoint, ver backend/routes/usuarios.py). Cada trabajador tiene
+    su propio sueldo -- no hay un monto generico para todos, porque
+    distintas areas/cargos ganan distinto.
+    """
+    conn = get_connection()
+    if not conn: return False
+    try:
+        cur = conn.cursor()
+        cur.execute('''
+            UPDATE usuarios
+            SET salario_mensual = %s, periodo_pago = %s
+            WHERE id = %s
+        ''', (salario_mensual, periodo_pago, usuario_id))
+        conn.commit()
+        return cur.rowcount > 0
     finally:
         conn.close()
 
@@ -467,7 +541,9 @@ def dias_excepcion_habiles_en_rango(usuario_id: int, desde, hasta) -> int:
 def guardar_resumen_periodo(usuario_id, periodo, dias_habiles, dias_asistidos,
                              faltas, faltas_justificadas, tardanzas,
                              monto_por_falta, descuento_calculado,
-                             pierde_curso=False, porcentaje_inasistencia=0.0) -> bool:
+                             pierde_curso=False, porcentaje_inasistencia=0.0,
+                             horas_extra_25=0.0, horas_extra_35=0.0,
+                             monto_horas_extra=0.0, pago_estimado=0.0) -> bool:
     conn = get_connection()
     if not conn: return False
     try:
@@ -476,8 +552,9 @@ def guardar_resumen_periodo(usuario_id, periodo, dias_habiles, dias_asistidos,
             INSERT INTO resumen_periodo
                 (usuario_id, periodo, dias_habiles, dias_asistidos, faltas,
                  faltas_justificadas, tardanzas, monto_por_falta, descuento_calculado,
-                 pierde_curso, porcentaje_inasistencia)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 pierde_curso, porcentaje_inasistencia,
+                 horas_extra_25, horas_extra_35, monto_horas_extra, pago_estimado)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (usuario_id, periodo) DO UPDATE SET
                 dias_habiles = EXCLUDED.dias_habiles,
                 dias_asistidos = EXCLUDED.dias_asistidos,
@@ -487,10 +564,15 @@ def guardar_resumen_periodo(usuario_id, periodo, dias_habiles, dias_asistidos,
                 monto_por_falta = EXCLUDED.monto_por_falta,
                 descuento_calculado = EXCLUDED.descuento_calculado,
                 pierde_curso = EXCLUDED.pierde_curso,
-                porcentaje_inasistencia = EXCLUDED.porcentaje_inasistencia
+                porcentaje_inasistencia = EXCLUDED.porcentaje_inasistencia,
+                horas_extra_25 = EXCLUDED.horas_extra_25,
+                horas_extra_35 = EXCLUDED.horas_extra_35,
+                monto_horas_extra = EXCLUDED.monto_horas_extra,
+                pago_estimado = EXCLUDED.pago_estimado
         ''', (usuario_id, periodo, dias_habiles, dias_asistidos, faltas,
               faltas_justificadas, tardanzas, monto_por_falta, descuento_calculado,
-              pierde_curso, porcentaje_inasistencia))
+              pierde_curso, porcentaje_inasistencia,
+              horas_extra_25, horas_extra_35, monto_horas_extra, pago_estimado))
         conn.commit()
         return True
     finally:

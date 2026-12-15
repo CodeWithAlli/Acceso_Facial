@@ -48,16 +48,24 @@ function seleccionarPersonaPorId(id) {
 
 function seleccionarPersona(persona) {
   personaActual = persona;
+
+  // Si la papelera o la configuracion estaban abiertas, se cierran al
+  // elegir una persona -- son vistas que no se mezclan entre si.
+  document.getElementById('panel-papelera').classList.add('oculto');
+  document.getElementById('panel-configuracion').classList.add('oculto');
+
   document.getElementById('panel-persona').classList.remove('oculto');
   document.getElementById('persona-nombre').textContent = persona.nombre_completo;
   document.getElementById('persona-dni').textContent = persona.dni;
   document.getElementById('persona-tipo').textContent = persona.tipo_persona;
 
-  // El descuento en dinero solo aplica a empleados; a un estudiante se
-  // le evalua % de inasistencia (ver calcularResumen en admin.js), asi
-  // que ese campo no tiene sentido para el y se oculta.
-  const esEmpleado = persona.tipo_persona === 'empleado';
-  document.getElementById('monto-falta-campo').classList.toggle('oculto', !esEmpleado);
+  // Precargar el sueldo ya asignado (si tiene) para no partir de cero
+  document.getElementById('salario-monto').value = persona.salario_mensual || '';
+  document.getElementById('salario-periodo').value = persona.periodo_pago || 'mensual';
+
+  // Si la persona cobra quincenal, preseleccionamos "Mes completo" igual
+  // (el admin elige la quincena puntual al calcular), pero queda a la vista.
+  document.getElementById('resumen-quincena').value = '';
 
   // Limpiar el resumen de la persona anterior para no mostrar datos viejos
   document.getElementById('resumen-panel').classList.add('oculto');

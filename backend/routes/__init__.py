@@ -11,6 +11,7 @@ def registrar_blueprints(app):
     from backend.routes.excepciones import bp as excepciones_bp
     from backend.routes.resumen import bp as resumen_bp
     from backend.routes.admin_auth import bp as admin_auth_bp
+    from backend.routes.configuracion import bp as configuracion_bp
 
     app.register_blueprint(usuarios_bp)
     app.register_blueprint(asistencia_bp)
@@ -18,3 +19,4 @@ def registrar_blueprints(app):
     app.register_blueprint(excepciones_bp)
     app.register_blueprint(resumen_bp)
     app.register_blueprint(admin_auth_bp)
+    app.register_blueprint(configuracion_bp)

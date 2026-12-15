@@ -1,5 +1,7 @@
 // frontend/scripts/core/register.js
-// Alta de una persona nueva (empleado o estudiante).
+// Alta de una persona nueva. El sistema ya no distingue "estudiante": todo
+// se registra como empleado; el sueldo lo asigna despues el administrador
+// desde el dashboard, no aqui.
 // Mientras se esta escribiendo el formulario, se desactiva la auto-captura
 // (habilitarModoAutomatico) para que no dispare un /api/evento por error.
 
@@ -9,7 +11,6 @@ document.getElementById('dni-input').addEventListener('focus', () => habilitarMo
 async function iniciarRegistro() {
   const nombre_completo = document.getElementById('nombre-input').value.trim();
   const dni             = document.getElementById('dni-input').value.trim();
-  const tipo_persona     = document.getElementById('tipo-persona-select').value;
 
   if (!nombre_completo) { mostrarResultado('Ingresa el nombre completo', false); return; }
   if (!dni)             { mostrarResultado('Ingresa el DNI', false); return; }
@@ -27,7 +28,7 @@ async function iniciarRegistro() {
     const res  = await fetch(`${API}/registro`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre_completo, dni, tipo_persona, imagen_base64 })
+      body: JSON.stringify({ nombre_completo, dni, imagen_base64 })
     });
     const data = await res.json();
 

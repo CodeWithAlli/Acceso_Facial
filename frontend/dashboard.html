@@ -20,6 +20,7 @@
         <a href='index.html'>Cámara principal</a>
         <a href='login.html'>Administrador</a>
         <a href='#' onclick='togglePapelera(); return false;'>Papelera</a>
+        <a href='#' onclick='toggleConfiguracion(); return false;'>Configuración</a>
       </div>
     </header>
 
@@ -48,12 +49,47 @@
       </table>
     </div>
 
+    <div id='panel-configuracion' class='ficha oculto'>
+      <a href='#' onclick='toggleConfiguracion(); return false;' style='font-size:0.82rem'>← Volver a la búsqueda</a>
+      <span class='eyebrow'>Afecta a TODOS los trabajadores — úsalo con cuidado</span>
+      <h2>Configuración del sistema</h2>
+      <p style='color:var(--color-ink-soft);font-size:0.85rem;margin-top:-6px'>
+        Horario esperado y si esta empresa reconoce horas extra. Si está apagado, salir tarde no genera ningún cálculo especial: se paga el día normal.
+      </p>
+      <label class='campo-label'>Hora de entrada esperada</label>
+      <input type='time' id='config-hora-entrada'>
+      <label class='campo-label'>Hora de salida esperada</label>
+      <input type='time' id='config-hora-salida'>
+      <label class='campo-label'>Tolerancia (minutos)</label>
+      <input type='number' id='config-tolerancia' min='0'>
+      <label class='campo-label' style='display:flex;align-items:center;gap:8px;margin-top:10px'>
+        <input type='checkbox' id='config-horas-extras' style='width:auto'>
+        Esta empresa reconoce y paga horas extra (fórmula legal: 25% primeras 2 horas, 35% desde la 3ra)
+      </label>
+      <button onclick='guardarConfiguracion()' style='margin-top:14px'>Guardar configuración</button>
+      <div id='configuracion-resultado' style='margin-top:12px'></div>
+    </div>
+
     <div id='panel-persona' class='oculto'>
 
       <div class='cards'>
         <div class='card'><div class='numero' id='persona-nombre'>—</div><div class='label'>Nombre</div></div>
         <div class='card'><div class='numero' id='persona-dni'>—</div><div class='label'>DNI</div></div>
         <div class='card'><div class='numero' id='persona-tipo'>—</div><div class='label'>Tipo</div></div>
+      </div>
+
+      <div class='ficha'>
+        <span class='eyebrow'>Solo el administrador puede asignar esto</span>
+        <h2>Sueldo</h2>
+        <label class='campo-label'>Sueldo mensual (S/.)</label>
+        <input type='number' id='salario-monto' placeholder='0.00' min='0' step='0.01'>
+        <label class='campo-label'>Periodo de pago</label>
+        <select id='salario-periodo'>
+          <option value='mensual'>Mensual</option>
+          <option value='quincenal'>Quincenal</option>
+        </select>
+        <button onclick='asignarSalario()'>Guardar sueldo</button>
+        <div id='salario-resultado' style='margin-top:12px'></div>
       </div>
 
       <div class='divider-label'>Historial</div>
@@ -67,15 +103,16 @@
 
       <div class='divider-label'>Resumen del mes</div>
       <div class='ficha'>
-        <span class='eyebrow'>Faltas, descuentos e inasistencia</span>
+        <span class='eyebrow'>Faltas, descuento y horas extra — según el sueldo de la persona</span>
         <h2>Calcular periodo</h2>
         <label class='campo-label'>Mes</label>
         <input type='month' id='resumen-periodo'>
-
-        <div id='monto-falta-campo'>
-          <label class='campo-label'>Monto a descontar por falta (S/.) — solo empleados</label>
-          <input type='number' id='monto-por-falta' placeholder='0.00'>
-        </div>
+        <label class='campo-label'>Periodo</label>
+        <select id='resumen-quincena'>
+          <option value=''>Mes completo</option>
+          <option value='Q1'>Quincena 1 (día 1 al 15)</option>
+          <option value='Q2'>Quincena 2 (día 16 a fin de mes)</option>
+        </select>
 
         <button onclick='calcularResumen()'>Calcular resumen</button>
 
@@ -135,11 +172,26 @@
     <a href='#' onclick='cerrarSesionAdmin(); return false;' class='link-dashboard'>Cerrar sesión</a>
   </div>
 
+  <div id='overlay-legal' class='oculto'>
+    <div class='toast-legal'>
+      <span class='eyebrow'>Aviso legal</span>
+      <h3>Confirma esta acción</h3>
+      <p class='accion' id='toast-legal-accion'></p>
+      <p class='legal'>Esta acción queda registrada a tu nombre de usuario. Alterar esta información en beneficio propio o de terceros constituye un delito conforme a la legislación vigente.</p>
+      <div class='botones'>
+        <button class='cancelar' id='toast-legal-cancelar'>Cancelar</button>
+        <button id='toast-legal-confirmar'>Confirmar</button>
+      </div>
+    </div>
+  </div>
+
   <script src='scripts/core/config.js'></script>
   <script src='scripts/core/utils.js'></script>
+  <script src='scripts/core/legal.js'></script>
   <script src='scripts/dashboard/search.js'></script>
   <script src='scripts/dashboard/history.js'></script>
   <script src='scripts/dashboard/papelera.js'></script>
+  <script src='scripts/dashboard/configuracion.js'></script>
   <script src='scripts/dashboard/chart.js'></script>
   <script src='scripts/dashboard/admin.js'></script>
 </body>

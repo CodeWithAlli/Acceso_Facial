@@ -24,6 +24,8 @@ y corre estos scripts EN ESTE ORDEN (cada uno con su propio "Run"):
    clave `admin123` — cambiala luego)
 3. `database/migracion_estudiantes.sql` — agrega el soporte de estudiantes
 4. `database/migracion_excepciones.sql` — agrega vacaciones / descanso medico
+5. `database/migracion_soft_delete_accesos.sql` — borrado logico de marcaciones + papelera
+6. `database/migracion_configuracion_salario.sql` — configuracion global (horario/horas extra) y sueldo individual por trabajador
 
 Luego ve a **Project Settings > Database > Connection string > URI** y copia
 esa URL para el `.env`.
@@ -50,6 +52,7 @@ estas en Mac/Linux).
 ### Levantar el servidor
 Desde la **raiz del proyecto** (un nivel arriba de `backend/`):
 ```bash
+cd ..
 python -m backend.app
 ```
 Debe quedar escuchando en `http://localhost:5000`
@@ -84,12 +87,13 @@ backend/
   db.py                  acceso a Supabase (Postgres)
   config.py              variables de configuracion (lee el .env)
   routes/                cada archivo agrupa endpoints de un mismo tema
-    usuarios.py             alta y busqueda de personas
-    asistencia.py           marcacion automatica, historial, edicion manual
+    usuarios.py             alta de personas, busqueda, asignar sueldo
+    asistencia.py           marcacion automatica, historial, editar/eliminar (logico)
     justificaciones.py      justificar falta/tardanza ya ocurrida
     excepciones.py          vacaciones / descanso medico (planificadas)
-    resumen.py               calculo de faltas/descuento del periodo
+    resumen.py               faltas, descuento y horas extra del periodo (mes o quincena)
     admin_auth.py            login del administrador
+    configuracion.py         horario esperado y si la empresa paga horas extra
     _helpers.py              funciones compartidas entre los anteriores
   utils/
     vector_tools.py        reconocimiento facial (YuNet + SFace)
@@ -102,6 +106,8 @@ database/
   supabase_seed.sql          admin de prueba
   migracion_estudiantes.sql  soporte de estudiantes
   migracion_excepciones.sql  vacaciones / descanso medico
+  migracion_soft_delete_accesos.sql  borrado logico + papelera
+  migracion_configuracion_salario.sql  configuracion global + sueldo por trabajador
 frontend/
   index.html              camara + registro + marcado automatico
   login.html              login del administrador

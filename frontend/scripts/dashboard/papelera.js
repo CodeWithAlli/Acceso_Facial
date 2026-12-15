@@ -12,6 +12,7 @@
 function togglePapelera() {
   const panelPapelera = document.getElementById('panel-papelera');
   const panelPersona  = document.getElementById('panel-persona');
+  const panelConfig   = document.getElementById('panel-configuracion');
   const fichaBuscar   = document.getElementById('ficha-buscar');
   const seVaAMostrar  = panelPapelera.classList.contains('oculto');
 
@@ -19,6 +20,7 @@ function togglePapelera() {
   fichaBuscar.classList.toggle('oculto', seVaAMostrar);
   if (seVaAMostrar) {
     panelPersona.classList.add('oculto');
+    panelConfig.classList.add('oculto');
     cargarPapelera();
   }
 }

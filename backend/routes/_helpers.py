@@ -16,16 +16,22 @@ def guardar_imagen_base64(b64: str) -> str:
     return subir_archivo('rostros', nombre, datos, 'image/jpeg')
 
 
-def es_fuera_de_horario(usuario: dict, tipo_evento: str) -> bool:
-    """Compara la hora actual contra el horario esperado del usuario (o el default)."""
+def es_fuera_de_horario(usuario: dict, tipo_evento: str, cfg: dict) -> bool:
+    """
+    Compara la hora actual contra el horario esperado del usuario (si tiene
+    uno propio distinto) o, si no, el de la configuracion global editable
+    desde el panel de admin (cfg = db.obtener_configuracion()). Ya no
+    depende de valores fijos en .env, para que el mismo sistema sirva para
+    otra empresa con solo cambiar la configuracion desde la pantalla.
+    """
     ahora = datetime.now().time()
-    tolerancia = config.TOLERANCIA_MINUTOS
+    tolerancia = cfg['tolerancia_minutos']
 
     if tipo_evento == 'ingreso':
-        limite = usuario.get('hora_entrada_esperada') or datetime.strptime(config.HORA_ENTRADA_DEFAULT, '%H:%M').time()
+        limite = usuario.get('hora_entrada_esperada') or cfg['hora_entrada_esperada']
         minutos_diferencia = (ahora.hour * 60 + ahora.minute) - (limite.hour * 60 + limite.minute)
         return minutos_diferencia > tolerancia
     else:  # salida
-        limite = usuario.get('hora_salida_esperada') or datetime.strptime(config.HORA_SALIDA_DEFAULT, '%H:%M').time()
+        limite = usuario.get('hora_salida_esperada') or cfg['hora_salida_esperada']
         minutos_diferencia = (limite.hour * 60 + limite.minute) - (ahora.hour * 60 + ahora.minute)
         return minutos_diferencia > tolerancia   # salio mas temprano de lo esperado
